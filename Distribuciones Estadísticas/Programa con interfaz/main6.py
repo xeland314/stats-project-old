@@ -1,0 +1,1433 @@
+# ------------------------------------------------------
+# ---------------------- main.py -----------------------
+# ------------------------------------------------------
+from PyQt5.QtWidgets import *
+from PyQt5.uic import loadUi
+from PyQt5.QtGui import QIntValidator, QDoubleValidator
+
+from matplotlib.backends.backend_qt5agg import (NavigationToolbar2QT as NavigationToolbar)
+
+import numpy as np
+from scipy import stats
+import pandas as pd
+import seaborn as sns
+
+# Parámetros esteticos de seaborn
+sns.set_palette("deep", desat=.6)
+sns.set_context(rc={"figure.figsize": (12, 24)})
+
+class MatplotlibWidget(QMainWindow):
+
+    def __init__(self):
+
+        QMainWindow.__init__(self)
+
+        loadUi("interfaz4.ui", self)
+
+        self.setWindowTitle("Distribuciones Estadísticas")
+
+        self.addToolBar(NavigationToolbar(self.MplWidget.canvas, self))
+        self.addToolBar(NavigationToolbar(self.MplWidget2.canvas, self))
+        self.useThis.clicked.connect(self.pressed)
+        self.graficar.clicked.connect(self.pressed)
+        self.calcular.clicked.connect(self.pressed)
+        self.dato1.hide()
+        self.dato2.hide()
+        self.dato3.hide()
+        self.dato4.hide()
+        self.dato5.hide()
+        self.info1.clear()
+        self.info2.clear()
+        self.info3.clear()
+        self.info4.clear()
+        self.probX.hide()
+        self.graficar.hide()
+
+    def pressed(self):  
+        opcion = self.distribuciones.currentText()
+        if opcion == "Ninguna":
+            self.dato1.hide()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.hide()
+            self.dato5.hide()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.info1.clear()
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.clear()
+            self.probX.hide()
+            self.graficar.hide()
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.datosC.clear()
+        elif opcion == "Binomial":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.hide()
+            self.dato5.hide()
+            self.probX.hide()
+            self.info1.show()
+            self.info2.show()
+            self.info4.clear()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QIntValidator(1, 999))
+            self.info1.setText("n: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info2.setText("p: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                n = int(self.dato1.text())
+                p = float(self.dato2.text())
+                if (n == 0) and ((p >= 1) or (p <= 0)):
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                elif n == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.clear()
+                elif (p >= 1) or (p <= 0):
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                    self.alert1.clear()
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando Binomial
+                    name = "Binomial"
+                    binomial = stats.binom(n, p) # Distribución
+                    x = np.arange(binomial.ppf(0), binomial.ppf(1) + 1)
+                    fmp = binomial.pmf(x) # Función de Masa de Probabilidad
+                    Fp = binomial.cdf(x)
+                    dominio = [np.amin(x), np.amax(x),
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x), np.amax(x) + 0.25,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = binomial.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Poisson":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.setText("\u03BB: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    l = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if (l <= 0):
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando Poisson
+                    name = "Poisson"
+                    poisson = stats.poisson(l) # Distribución
+                    x = np.arange(poisson.ppf(0.0000001), poisson.ppf(0.999999))
+                    fmp = poisson.pmf(x) # Función de Masa de Probabilidad
+                    Fp = poisson.cdf(x) # Función de probabilidad acumulada
+                    dominio = [np.amin(x) - 0.25, np.amax(x) + 0.25,
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.25, np.amax(x) + 0.25,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = poisson.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Geométrica I":
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.info1.setText("p: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    p = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if (p <= 0) or (p >= 1):
+                    self.alert1.setText("Ingrese un número entre 1 y 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando Grométrica
+                    name = "Geométrica I"
+                    geometrica = stats.geom(p, 1) # Distribución
+                    x = np.arange(geometrica.ppf(0.0001), geometrica.ppf(0.9999))
+                    fmp = geometrica.pmf(x) # Función de Masa de Probabilidad
+                    Fp = geometrica.cdf(x)
+                    dominio = [np.amin(x) - 0.300, np.amax(x) + 0.050,
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.300, np.amax(x) + 0.250,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    self.MplWidget.canvas.axes.clear()
+                    mean, var, skew, kurt = geometrica.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Geométrica II":
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.info1.setText("p: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    p = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if (p <= 0) or (p >= 1):
+                    self.alert1.setText("Ingrese un número entre 1 y 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando Grométrica
+                    name = "Geométrica II"
+                    geometrica = stats.geom(p) # Distribución
+                    x = np.arange(geometrica.ppf(0.0001), geometrica.ppf(0.9999))
+                    fmp = geometrica.pmf(x) # Función de Masa de Probabilidad
+                    Fp = geometrica.cdf(x)
+                    dominio = [np.amin(x) - 0.300, np.amax(x) + 0.050,
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.300, np.amax(x) + 0.250,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    self.MplWidget.canvas.axes.clear()
+                    mean, var, skew, kurt = geometrica.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Bernoulli":
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.info1.setText("p: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    p = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if (p <= 0) or (p >= 1):
+                    self.alert1.setText("Ingrese un número entre 1 y 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando Grométrica
+                    name = "Bernoulli"
+                    bernoulli = stats.bernoulli(p) # Distribución
+                    x = np.arange(-1, 3)
+                    fmp = bernoulli.pmf(x) # Función de Masa de Probabilidad
+                    Fp = bernoulli.cdf(x)
+                    dominio = [np.amin(x), np.amax(x),
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x), np.amax(x),
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = bernoulli.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Binomial Negativa I":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QIntValidator(1, 999))
+            self.info1.setText("k: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info2.setText("p: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                k = int(self.dato1.text())
+                p = float(self.dato2.text())
+                if k == 0 and (p >= 1 or p <= 0):
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                elif k == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.clear()
+                elif p >= 1 or p <= 0:
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                    self.alert1.clear()
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando Binomial Negativa
+                    name = "Binomial Negativa I"
+                    nbinomial = stats.nbinom(k, p, 1) # Distribución
+                    x = np.arange(nbinomial.ppf(0.0001), nbinomial.ppf(0.9999) + 1)
+                    fmp = nbinomial.pmf(x) # Función de Masa de Probabilidad
+                    Fp = nbinomial.cdf(x)
+                    dominio = (np.amin(x) - 0.1, np.amax(x) + 0.1,
+                               0, np.amax(fmp) + 0.05)
+                    rango = [np.amin(x), np.amax(x) + 0.25,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = nbinomial.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Binomial Negativa II":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QIntValidator(1, 999))
+            self.info1.setText("k: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info2.setText("p: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                k = int(self.dato1.text())
+                p = float(self.dato2.text())
+                if ((k == 0) and ((p >= 1) or (p <= 0))):
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                elif k == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.clear()
+                elif p >= 1 or p <= 0:
+                    self.alert2.setText("Ingrese un número entre 0 y 1")
+                    self.alert1.clear()
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando Binomial Negativa
+                    name = "Binomial Negativa II"
+                    nbinomial = stats.nbinom(k, p) # Distribución
+                    x = np.arange(nbinomial.ppf(0.0001), nbinomial.ppf(0.9999) + 1)
+                    fmp = nbinomial.pmf(x) # Función de Masa de Probabilidad
+                    Fp = nbinomial.cdf(x)
+                    dominio = [np.amin(x), np.amax(x),
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x), np.amax(x) + 0.25,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = nbinomial.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Hipergeométrica":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato3.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info3.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.datosC.clear()
+            self.dato1.setValidator(QIntValidator(1, 999))
+            self.info1.setText("n: ")
+            self.dato2.setValidator(QIntValidator(1, 999))
+            self.info2.setText("N: ")
+            self.dato3.setValidator(QIntValidator(1, 999))
+            self.info3.setText("M: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text() and not self.dato3.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert3.setText("¡Ingrese un número!")
+            elif not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert3.clear()
+            elif not self.dato1.text() and not self.dato3.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+                self.alert3.setText("¡Ingrese un número!")
+            elif not self.dato2.text() and not self.dato3.text():
+                self.alert1.clear()
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert3.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+                self.alert3.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+                self.alert3.clear()
+            elif not self.dato3.text():
+                self.alert3.setText("¡Ingrese un número!")
+                self.alert1.clear()
+                self.alert2.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                self.alert3.clear()
+                n = int(self.dato1.text())
+                N = int(self.dato2.text())
+                M = int(self.dato3.text())
+                if n == 0 and N == 0 and M == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.setText("Ingrese un número diferente de 0")
+                    self.alert3.setText("Ingrese un número diferente de 0")
+                    self.datosC.clear()
+                elif n == 0 and N == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert2.setText("Ingrese un número diferente de 0")
+                    self.alert3.clear()
+                    self.datosC.clear()
+                elif N == 0 and M == 0:
+                    self.alert2.setText("Ingrese un número diferente de 0")
+                    self.alert3.setText("Ingrese un número diferente de 0")
+                    self.alert1.clear()
+                    self.datosC.clear()
+                elif n == 0 and M == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert3.setText("Ingrese un número diferente de 0")
+                    self.alert2.clear()
+                    self.datosC.clear()
+                elif n == 0:
+                    self.alert1.setText("Ingrese un número diferente de 0")
+                    self.alert3.clear()
+                    self.alert2.clear()
+                    self.datosC.clear()
+                elif N == 0:
+                    self.alert2.setText("Ingrese un número diferente de 0")
+                    self.alert3.clear()
+                    self.alert1.clear()
+                    self.datosC.clear()
+                elif M == 0:
+                    self.alert3.setText("Ingrese un número diferente de 0")
+                    self.alert2.clear()
+                    self.alert1.clear()
+                    self.datosC.clear()
+                elif M < N and M < n:
+                    self.alert2.setText("M \u2265 n")
+                    self.alert3.setText("M \u2265 N")
+                    self.alert2.clear()
+                    self.datosC.clear()
+                    self.MplWidget.canvas.axes.clear()
+                elif M < n:
+                    self.alert2.setText("M \u2265 n")
+                    self.alert3.clear()
+                    self.alert1.clear()
+                    self.datosC.clear()
+                    self.MplWidget.canvas.axes.clear()
+                elif M < N:
+                    self.alert3.setText("M \u2265 N")
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    self.datosC.clear()
+                    self.MplWidget.canvas.axes.clear()
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    self.alert3.clear()
+                    # Graficando Hipergeométrica: 
+                    name = "Hipergeométrica"
+                    hipergeometrica = stats.hypergeom(M, n, N) # Distribución
+                    x = np.arange(0, n+1)
+                    fmp = hipergeometrica.pmf(x) # Función de Masa de Probabilidad
+                    Fp = hipergeometrica.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.25,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x)': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = hipergeometrica.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    #self.MplWidget.canvas.axes.plot(x, fmp, '--')
+                    self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    # self.MplWidget2.canvas.axes.plot(x, Fp, '--')
+                    self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Normal":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QDoubleValidator(-999.9999999, 999.9999999, 7))
+            self.info1.setText("\u03BC: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info2.setText("\u03C3: ")
+            self.info4.clear()
+            self.dato4.hide()
+            self.dato5.hide()
+            self.probX.hide()
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                m = float(self.dato1.text())
+                s = float(self.dato2.text())
+                if s <= 0:
+                    self.alert2.setText("Ingrese un número mayor que 0")
+                else:
+                    self.info4.setText("x: ")
+                    self.dato4.show()
+                    self.dato5.show()
+                    self.probX.show()
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    self.calcular.show()
+                    # Graficando Binomial
+                    name = "Normal"
+                    normal = stats.norm(m, s)
+                    x = np.linspace(normal.ppf(0.0001),
+                                    normal.ppf(0.9999), 100)
+                    fmp = normal.pdf(x) # Función de Masa de Probabilidad
+                    Fp = normal.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.01]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = normal.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt))
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.clear()
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+                    typeProbability = self.probX.currentText()
+                    if not self.dato4.text() and not self.dato5.text():
+                        self.alert4.setText("¡Ingrese un número!")
+                        self.alert5.setText("¡Ingrese un número!")
+                    elif not self.dato4.text():
+                        self.alert4.setText("...")
+                        self.alert5.clear()
+                        self.dato5.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+                        limite = float(self.dato5.text())
+                        if (limite >= 1) or (limite <= 0):
+                            self.alert5.setText("¡Ingrese un número entre 0 y 1!")
+                        else:
+                            if typeProbability == 'P(X<x)':
+                                x2 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                Fp2 = normal.cdf(x2)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2, normal.ppf(limite), x2, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x2, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(limite)))
+                            elif typeProbability == 'P(X>x)':
+                                x2 = np.linspace(normal.ppf(1 - limite), normal.ppf(0.9999), 100)
+                                x3 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                Fp2 = normal.cdf(x3)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2,
+                                                                         normal.ppf(1 - limite), x2, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x3, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(1 - limite)))
+                            elif typeProbability == '2P(X>|x|)':
+                                x2 = np.linspace(normal.ppf(0.0001), normal.ppf(limite / 2), 100)
+                                x3 = np.linspace(normal.ppf(1 - limite / 2), normal.ppf(0.9999), 100)
+                                x4 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                fp3 = normal.pdf(x3)
+                                Fp2 = normal.cdf(x4)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2,
+                                                                         normal.ppf(limite / 2), x2, facecolor='red')
+                                self.MplWidget.canvas.axes.fill_betweenx(fp3,
+                                                                         normal.ppf(1 - (limite / 2)), x3, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x4, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(limite / 2)))
+                    elif not self.dato5.text():
+                        self.alert5.setText("¡...!")
+                        self.alert4.clear()
+                    else:
+                        self.alert4.setText("...")
+                        self.alert5.clear()
+                        self.dato5.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+                        limite = float(self.dato5.text())
+                        if limite >= 1 or limite <= 0:
+                            self.alert4.setText("¡Ingrese un número entre 0 y 1!")
+                        else:
+                            if typeProbability == 'P(X<x)':
+                                x2 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                Fp2 = normal.cdf(x2)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2, normal.ppf(limite), x2, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x2, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(limite)))
+                            elif typeProbability == 'P(X>x)':
+                                x2 = np.linspace(normal.ppf(1 - limite), normal.ppf(0.9999), 100)
+                                x3 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                Fp2 = normal.cdf(x3)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2, normal.ppf(1 - limite), x2, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x3, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(1 - limite)))
+                            elif typeProbability == '2P(X>|x|)':
+                                x2 = np.linspace(normal.ppf(0.0001), normal.ppf(limite / 2), 100)
+                                x3 = np.linspace(normal.ppf(1 - limite / 2), normal.ppf(0.9999), 100)
+                                x4 = np.linspace(normal.ppf(0.0001), normal.ppf(limite), 100)
+                                fp2 = normal.pdf(x2)
+                                fp3 = normal.pdf(x3)
+                                Fp2 = normal.cdf(x4)
+                                self.MplWidget.canvas.axes.fill_betweenx(fp2, normal.ppf(limite / 2), x2, facecolor='red')
+                                self.MplWidget.canvas.axes.fill_betweenx(fp3, normal.ppf(1 - (limite / 2)), x3, facecolor='red')
+                                self.MplWidget2.canvas.axes.fill_betweenx(Fp2, normal.ppf(limite), x4, facecolor='red')
+                                self.MplWidget.canvas.draw()
+                                self.MplWidget2.canvas.draw()
+                                self.dato4.setText(str(normal.ppf(limite / 2)))
+        elif opcion == "Log Normal":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info1.setText("\u03BC: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            self.info2.setText("\u03C3: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                m = float(self.dato1.text())
+                s = float(self.dato2.text())
+                if s <= 0:
+                    self.alert2.setText("Ingrese un número mayor que 0")
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando Binomial
+                    name = "Log-Normal"
+                    logNormal = stats.lognorm(s, m)
+                    x = np.linspace(logNormal.ppf(0),
+                                    logNormal.ppf(0.9999), 100)
+                    fmp = logNormal.pdf(x) # Función de Masa de Probabilidad
+                    Fp = logNormal.cdf(x)
+                    maxX = np.amax(fmp)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = logNormal.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Exponencial":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.setText("\u03B2: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 0.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    beta = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if beta <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando exponencial
+                    name = "Exponencial"
+                    exponencial = stats.expon(beta)
+                    x = np.linspace(exponencial.ppf(0),
+                                    exponencial.ppf(0.9999), 100)
+                    fmp = exponencial.pdf(x) # Función de Masa de Probabilidad
+                    Fp = exponencial.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = exponencial.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Gamma":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            self.info1.setText("\u03B1: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            self.info2.setText("\u03B2: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                alfa = float(self.dato1.text())
+                beta = float(self.dato2.text())
+                if alfa <= 0 and beta <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                    self.alert2.setText("Ingrese un número mayor que 0")
+                elif alfa <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                    self.alert2.clear()
+                elif beta <= 0:
+                    self.alert1.clear()
+                    self.alert2.setText("Ingrese un número mayor que 0")                
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando Gamma
+                    name = "Gamma"
+                    gamma = stats.gamma(alfa, scale = 1 / beta)
+                    x = np.linspace(gamma.ppf(0),
+                                    gamma.ppf(0.9999), 100)
+                    fmp = gamma.pdf(x) # Función de Masa de Probabilidad
+                    Fp = gamma.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = gamma.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "Chi cuadrado":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.setText("v: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    v = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if v <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando Chi cuadrado
+                    name = "Chi Cuadrado"
+                    chiC = stats.chi2(v)
+                    x = np.linspace(chiC.ppf(0.0001),
+                                    chiC.ppf(0.9999), 100)
+                    fmp = chiC.pdf(x) # Función de Masa de Probabilidad
+                    Fp = chiC.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'x': x, 'f(x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = chiC.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: f(x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "t-Student":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.dato1.show()
+            self.dato2.hide()
+            self.dato3.hide()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.setText("v: ")
+            self.info2.clear()
+            self.info3.clear()
+            self.info4.setText("x: ")
+            self.graficar.show()
+            self.datosC.clear()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            if not self.dato1.text():
+                self.alert1.setText("¡Ingresa un número!")
+            else:
+                try:
+                    v = float(self.dato1.text())
+                    self.alert1.clear()
+                except Exception as e:
+                    self.alert1.setText("¡Ingresa un número!" + str(e))
+                if v <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                else:
+                    self.alert1.clear()
+                    # Graficando t de student
+                    name =  "t de Student"
+                    t = stats.t(v)
+                    x = np.linspace(t.ppf(0.00001),
+                                    t.ppf(0.99999), 100)
+                    fmp = t.pdf(x) # Función de Masa de Probabilidad
+                    Fp = t.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                              0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                              0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = t.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: f(x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+        elif opcion == "F":
+            self.MplWidget.canvas.axes.clear()
+            self.MplWidget2.canvas.axes.clear()
+            self.dato3.hide()
+            self.info3.clear()
+            self.dato1.show()
+            self.dato2.show()
+            self.dato4.show()
+            self.dato5.show()
+            self.info1.show()
+            self.info2.show()
+            self.info4.show()
+            self.alert1.clear()
+            self.alert2.clear()
+            self.alert3.clear()
+            self.alert4.clear()
+            self.alert5.clear()
+            self.graficar.show()
+            self.dato1.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            self.info1.setText("\u03B1: ")
+            self.dato2.setValidator(QDoubleValidator(0.0000001, 999.9999999, 7))
+            self.info2.setText("\u03B2: ")
+            self.info4.setText("x: ")
+            if not self.dato1.text() and not self.dato2.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.setText("¡Ingrese un número!")
+            elif not self.dato1.text():
+                self.alert1.setText("¡Ingrese un número!")
+                self.alert2.clear()
+            elif not self.dato2.text():
+                self.alert2.setText("¡Ingrese un número!")
+                self.alert1.clear()
+            else:
+                self.alert1.clear()
+                self.alert2.clear()
+                alfa = float(self.dato1.text())
+                beta = float(self.dato2.text())
+                if (alfa <= 0) and (beta <= 0):
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                    self.alert2.setText("Ingrese un número mayor que 0")
+                elif alfa <= 0:
+                    self.alert1.setText("Ingrese un número mayor que 0")
+                    self.alert2.clear()
+                elif beta <= 0:
+                    self.alert1.clear()
+                    self.alert2.setText("Ingrese un número mayor que 0")                
+                else:
+                    self.alert1.clear()
+                    self.alert2.clear()
+                    # Graficando F
+                    name = "F"
+                    f = stats.f(alfa, beta)
+                    x = np.linspace(f.ppf(0.0001),
+                                    f.ppf(0.9999), 100)
+                    fmp = f.pdf(x) # Función de Masa de Probabilidad
+                    Fp = f.cdf(x)
+                    dominio = [np.amin(x) - 0.025, np.amax(x) + 0.025,
+                               0, np.amax(fmp) + 0.05]
+                    rango = [np.amin(x) - 0.025, np.amax(x) + 0.05,
+                             0, 1.02]
+                    #Imprimir datos:
+                    resumen = {'X': x, 'P(X=x) ': fmp, 'P(X\u2264x)': Fp}
+                    resumen = pd.DataFrame(resumen)
+                    self.datosC.setText(str(resumen))
+                    mean, var, skew, kurt = f.stats(moments='mvsk')
+                    self.infoFunction.setText("Media:\t" + str(mean) + "\n" +
+                                              "Varianza:\t" + str(var) + "\n" +
+                                              "Asimetría:\t" + str(skew) + "\n" +
+                                              "Curtosis:\t" + str(kurt)) 
+                    self.MplWidget.canvas.axes.clear()
+                    # Gráfica de la Función de Masa de Probabilidad
+                    self.MplWidget.canvas.axes.plot(x, fmp)
+                    #self.MplWidget.canvas.axes.vlines(x, 0, fmp, colors='r', lw=5, alpha=0.5)
+                    self.MplWidget.canvas.axes.set_title('Distribución ' + name)
+                    self.MplWidget.canvas.axes.set_ylabel('Probabilidad: F(X = x)')
+                    self.MplWidget.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget.canvas.axes.axis(dominio)
+                    self.MplWidget.canvas.axes.grid(True)
+                    self.MplWidget.canvas.draw()
+                    self.MplWidget2.canvas.axes.clear()
+                    # Grafíca de la Función de probabilidad acumulada
+                    self.MplWidget2.canvas.axes.plot(x, Fp)
+                    #self.MplWidget2.canvas.axes.vlines(x, 0, Fp, colors='b', lw=5, alpha=0.5)
+                    self.MplWidget2.canvas.axes.set_title('Distribución ' + name + ' Acumulada')
+                    self.MplWidget2.canvas.axes.set_ylabel('F(X \u2264 x)')
+                    self.MplWidget2.canvas.axes.set_xlabel('Valores')
+                    self.MplWidget2.canvas.axes.axis(rango)
+                    self.MplWidget2.canvas.axes.grid(True)
+                    self.MplWidget2.canvas.draw()
+
+
+app = QApplication([])
+window = MatplotlibWidget()
+window.show()
+app.exec_()

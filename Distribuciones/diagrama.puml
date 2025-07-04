@@ -1,0 +1,70 @@
+@startuml Distribuciones
+
+left to right direction
+skinparam groupInheritance 3
+skinparam linetype ortho
+skinparam activityDiamond {
+    BackgroundColor AliceBlue
+    BorderColor Black
+}
+
+class CalculadoraEstadística #DarkGray ##[bold]Black {
+
+}
+
+package Gráficas {
+
+    class GráficaProbabilidad <<MatplotWidget>> #LightGreen ##[bold]Green {
+        - graficarFuncionDeProbabilidadDiscreta()
+        - graficarFuncionDeProbabilidadContinua()
+        - graficarRegionDiscreta()
+        - graficarRegionDiscreta2()
+        - graficarRegionContinua()
+    }
+
+    class GráficaProbabilidadAcumulada <<MatplotWidget>> #LightGreen ##[bold]Green {
+        - graficarFuncionDeProbabilidadAcumaladaDiscreta()
+        - graficarFuncionDeProbabilidadAcumuladaContinua()
+    }
+}
+
+CalculadoraEstadística *-- GráficaProbabilidad
+CalculadoraEstadística *-- GráficaProbabilidadAcumulada
+
+package Distribuciones {
+
+    diamond conection1 
+    
+    abstract class DistribuciónEstadística #AliceBlue ##[bold]Blue {
+        - String nombreDeLaDistribución
+        - String info
+        - Distribución
+        - FuncionDeMasaDeProbabilidad 
+        - FuncionDeDistribución 
+    }
+
+    class Bernoulli     {}
+    class Binomial      {}
+    class GeométricaI   {}
+    class GeométricaII  {}
+    class BinomialNegI  {}
+    class BinomialNegII {}
+    class Normal        {}
+    class Gamma         {}
+
+    CalculadoraEstadística "*"-up-> DistribuciónEstadística
+
+    Bernoulli       -d- conection1 #Black
+    Binomial        -d- conection1 #Black
+    GeométricaI     -d- conection1 #Black
+    GeométricaII    -d- conection1 #Black
+    BinomialNegI    -d- conection1 #Black
+    BinomialNegII   -d- conection1 #Black
+    Normal          -d- conection1 #Black
+    Gamma           -d- conection1 #Black
+
+    conection1 -d-|> DistribuciónEstadística #Black
+
+}
+
+@enduml
